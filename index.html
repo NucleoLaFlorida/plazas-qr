@@ -1,0 +1,100 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Observaciones Plazas</title>
+<style>
+:root{--g:#2e7d32;--gl:#e8f5e9;--r:#c62828;--m:#666;--bd:#d9d9d9;--bg:#f6f7f6}
+*{box-sizing:border-box}body{margin:0;font:17px/1.4 system-ui,sans-serif;color:#1b1b1b;background:var(--bg)}
+.w{max-width:520px;margin:0 auto;padding:18px 16px 60px}
+h1{font-size:24px;margin:6px 0 4px}p.s{color:var(--m);margin:0 0 14px}
+.card{background:#fff;border:1px solid var(--bd);border-radius:14px;padding:16px;margin:14px 0}
+.btn{display:block;width:100%;border:0;border-radius:12px;padding:16px;font-size:18px;font-weight:600;background:var(--g);color:#fff;cursor:pointer;text-align:center;text-decoration:none}
+.btn.sec{background:#fff;color:var(--g);border:2px solid var(--g)}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+select{width:100%;padding:12px;font-size:16px;border:1px solid var(--bd);border-radius:10px;background:#fff}
+.warn{background:#fff3e0;border-color:#ffb74d}.ok{background:var(--gl);border-color:#a5d6a7}
+.hide{display:none}small{color:var(--m)}
+</style>
+</head>
+<body>
+<div class="w">
+<h1>Cuéntanos qué viste en esta área verde 🌳</h1>
+<p class="s">Son 3 pasos y menos de 1 minuto. No necesitas registrarte.</p>
+
+<div class="card" id="c1">
+  <b>Paso 1: ¿Dónde estás?</b>
+  <p class="s" style="margin:4px 0 12px">Permite la ubicación y encontramos la plaza solos.</p>
+  <button class="btn" id="bgps">📍 Usar mi ubicación</button>
+  <button class="btn sec" id="bman" style="margin-top:10px">Prefiero elegir la plaza</button>
+  <div id="gpsmsg" class="hide" style="margin-top:12px"></div>
+  <details id="demo" style="margin-top:12px"><summary><small>Probar sin GPS (solo prueba)</small></summary>
+    <select id="sim" style="margin:8px 0"></select>
+    <button class="btn sec" id="bsim">Simular ubicación</button>
+  </details>
+</div>
+
+<div class="card hide" id="cpl"></div>
+<div class="card ok hide" id="go"></div>
+</div>
+
+<script>
+// ===== CONFIGURACIÓN =====
+const DEMO=true; // poner false en la versión definitiva para ocultar "Probar sin GPS"
+const FORM="https://forms.cloud.microsoft/Pages/ResponsePage.aspx?id=gM2OHmHfokycduLF-NYCITZ9hIQc-75KsoDrrsEa7OZUQ0pWMDRVRU9NQzlZOTY0QUpTNjhPRVdBRC4u";
+const Q={cod:"r764b34bbdf744c828bc269930aa9cb8c",nom:"r83b09873ade041408e4fa741a324bdf5",lat:"r5fd375a97c824c7693142d0a964b05a3",lon:"r21612de43e734c1bb11d7f971b2daf78"};
+// =========================
+let P=[],pl=null,loc=null;
+const $=id=>document.getElementById(id),show=(id,v=true)=>$(id).classList.toggle("hide",!v);
+if(!DEMO)$("demo").remove();
+function pip(pt,r){let x=pt[0],y=pt[1],ins=false;for(let i=0,j=r.length-1;i<r.length;j=i++){const a=r[i],b=r[j];if((a[1]>y)!=(b[1]>y)&&x<(b[0]-a[0])*(y-a[1])/(b[1]-a[1])+a[0])ins=!ins}return ins}
+function hav(a,b){const R=6371000,t=Math.PI/180,dl=(b[1]-a[1])*t,dg=(b[0]-a[0])*t;const h=Math.sin(dl/2)**2+Math.cos(a[1]*t)*Math.cos(b[1]*t)*Math.sin(dg/2)**2;return 2*R*Math.asin(Math.sqrt(h))}
+function find(pt){
+  for(const p of P)for(const r of p.r)if(pip(pt,r))return{p,how:"dentro",d:0};
+  let best=null;
+  for(const p of P){let d=1e9;if(p.p)d=hav(pt,p.p);for(const r of p.r)for(const v of r){const e=hav(pt,v);if(e<d)d=e}
+    if(!best||d<best.d)best={p,how:"cerca",d}}
+  return best&&best.d<=150?best:{p:null,how:"fuera"};
+}
+function link(){
+  const u=new URL(FORM);
+  u.searchParams.set(Q.cod,pl.c);u.searchParams.set(Q.nom,pl.n);
+  if(loc){u.searchParams.set(Q.lat,loc.lat.toFixed(6));u.searchParams.set(Q.lon,loc.lon.toFixed(6))}
+  return u.toString().replace(/\+/g,"%20");
+}
+function ready(){
+  show("cpl");$("cpl").innerHTML=`✅ <b>${pl.n}</b><br><small>${pl.c}${pl.u?" · "+pl.u:""}</small>`;
+  show("go");$("go").innerHTML=`<b>Paso 2 y 3: cuéntanos qué pasa</b><p class="s" style="margin:4px 0 12px">Elige el problema y envía. La plaza ya va escrita.</p><a class="btn" target="_blank" rel="noopener" href="${link()}">Continuar ➜</a>`;
+  $("go").scrollIntoView({behavior:"smooth"});
+}
+function confirm_(f){
+  show("cpl");$("cpl").innerHTML=`<b>¿Estás en esta área verde?</b><div style="font-size:20px;margin:8px 0"><b>${pl.n}</b><br><small>${pl.c} · ${pl.u}</small></div>${f.how==="cerca"?`<small>Estás a unos ${Math.round(f.d)} m del límite.</small>`:""}<div class="grid" style="margin-top:12px"><button class="btn" id="yes">Sí</button><button class="btn sec" id="no">No</button></div>`;
+  $("yes").onclick=ready;$("no").onclick=choose;
+}
+function choose(){
+  show("go",false);show("cpl");
+  $("cpl").innerHTML=`<b>Elige la plaza o área verde</b><select id="pick" style="margin-top:8px"><option value="">Selecciona…</option>${P.slice().sort((a,b)=>a.n.localeCompare(b.n)).map(p=>`<option value="${p.c}">${p.n} – ${p.u.slice(0,40)}</option>`).join("")}</select>`;
+  $("pick").onchange=e=>{pl=P.find(p=>p.c===e.target.value);if(pl){loc=loc||null;ready()}};
+}
+function setLoc(pt,src){
+  loc={lon:pt[0],lat:pt[1],src};const f=find(pt),g=$("gpsmsg");show("gpsmsg");
+  if(f.how==="fuera"){g.className="card warn";g.innerHTML="⚠️ No estás cerca de ninguna área verde. Elige la plaza de la lista.";choose();return}
+  g.className="card ok";g.innerHTML="✅ Ubicación recibida"+(src==="sim"?" (simulada)":"");pl=f.p;confirm_(f);
+}
+$("bgps").onclick=()=>{
+  const g=$("gpsmsg");show("gpsmsg");g.className="card";g.textContent="Buscando tu ubicación…";
+  if(!navigator.geolocation){g.className="card warn";g.textContent="Tu celular no entrega la ubicación. Elige la plaza de la lista.";choose();return}
+  try{navigator.geolocation.getCurrentPosition(p=>setLoc([p.coords.longitude,p.coords.latitude],"gps"),
+   ()=>{g.className="card warn";g.textContent="No pudimos obtener tu ubicación. Elige la plaza de la lista.";choose()},{enableHighAccuracy:true,timeout:12000})}
+  catch(e){g.className="card warn";g.textContent="Ubicación bloqueada. Elige la plaza de la lista.";choose()}
+};
+$("bman").onclick=choose;
+$("bsim")&&($("bsim").onclick=()=>{const p=P.find(x=>x.c===$("sim").value);if(!p)return;let pt=p.p;
+  if(p.r.length){const r=p.r[0];let sx=0,sy=0;r.forEach(v=>{sx+=v[0];sy+=v[1]});pt=[sx/r.length,sy/r.length];if(!pip(pt,r))pt=[(r[0][0]+pt[0])/2,(r[0][1]+pt[1])/2]}
+  setLoc(pt,"sim")});
+fetch("plazas_public.json").then(r=>r.json()).then(d=>{P=d;if(DEMO)$("sim").innerHTML=P.slice().sort((a,b)=>a.n.localeCompare(b.n)).map(p=>`<option value="${p.c}">${p.n} (${p.c})</option>`).join("")})
+ .catch(()=>{show("gpsmsg");$("gpsmsg").className="card warn";$("gpsmsg").textContent="No se pudo cargar el listado de plazas."});
+</script>
+</body>
+</html>
