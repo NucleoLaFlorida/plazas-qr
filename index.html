@@ -41,7 +41,7 @@ select{width:100%;padding:12px;font-size:16px;border:1px solid var(--bd);border-
 
 <script>
 // ===== CONFIGURACIÓN =====
-const DEMO=true; // poner false en la versión definitiva para ocultar "Probar sin GPS"
+const DEMO=new URLSearchParams(location.search).has("prueba"); // el botón "Probar sin GPS" solo aparece con ?prueba=1 al final del link
 const FORM="https://forms.cloud.microsoft/Pages/ResponsePage.aspx?id=gM2OHmHfokycduLF-NYCITZ9hIQc-75KsoDrrsEa7OZUQ0pWMDRVRU9NQzlZOTY0QUpTNjhPRVdBRC4u";
 const Q={cod:"r764b34bbdf744c828bc269930aa9cb8c",nom:"r83b09873ade041408e4fa741a324bdf5",lat:"r5fd375a97c824c7693142d0a964b05a3",lon:"r21612de43e734c1bb11d7f971b2daf78"};
 // =========================
