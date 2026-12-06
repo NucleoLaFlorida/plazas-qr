@@ -27,7 +27,7 @@ select{width:100%;padding:12px;font-size:16px;border:1px solid var(--bd);border-
   <b>Paso 1: ¿Dónde estás?</b>
   <p class="s" style="margin:4px 0 12px">Permite la ubicación y encontramos la plaza solos.</p>
   <button class="btn" id="bgps">📍 Usar mi ubicación</button>
-  <button class="btn sec" id="bman" style="margin-top:10px">Prefiero elegir la plaza</button>
+  <button class="btn sec" id="bman" style="margin-top:10px">Prefiero buscarla por calle</button>
   <div id="gpsmsg" class="hide" style="margin-top:12px"></div>
   <details id="demo" style="margin-top:12px"><summary><small>Probar sin GPS (solo prueba)</small></summary>
     <select id="sim" style="margin:8px 0"></select>
@@ -72,22 +72,32 @@ function confirm_(f){
   show("cpl");$("cpl").innerHTML=`<b>¿Estás en esta área verde?</b><div style="font-size:20px;margin:8px 0"><b>${pl.n}</b><br><small>${pl.c} · ${pl.u}</small></div>${f.how==="cerca"?`<small>Estás a unos ${Math.round(f.d)} m del límite.</small>`:""}<div class="grid" style="margin-top:12px"><button class="btn" id="yes">Sí</button><button class="btn sec" id="no">No</button></div>`;
   $("yes").onclick=ready;$("no").onclick=choose;
 }
+function norm(t){return (t||"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase().replace(/[^a-z0-9]+/g," ").trim()}
 function choose(){
   show("go",false);show("cpl");
-  $("cpl").innerHTML=`<b>Elige la plaza o área verde</b><select id="pick" style="margin-top:8px"><option value="">Selecciona…</option>${P.slice().sort((a,b)=>a.n.localeCompare(b.n)).map(p=>`<option value="${p.c}">${p.n} – ${p.u.slice(0,40)}</option>`).join("")}</select>`;
-  $("pick").onchange=e=>{pl=P.find(p=>p.c===e.target.value);if(pl){loc=loc||null;ready()}};
+  $("cpl").innerHTML=`<b>Escribe la calle o el nombre de la plaza</b><p class="s" style="margin:4px 0 8px"><small>Por ejemplo: Vicuña Mackenna, María Angélica, Las Perdices</small></p><input id="q" type="search" autocomplete="off" placeholder="Escribe aquí…" style="width:100%;padding:12px;font-size:17px;border:2px solid var(--g);border-radius:10px"><div id="res" style="margin-top:10px"></div>`;
+  const inp=$("q"),res=$("res");
+  inp.oninput=()=>{
+    const sw=["pje","pasaje","av","avda","avenida","calle","la","el","los","las","de","del","con","y"];const w0=norm(inp.value).split(" ").filter(x=>x.length>0);const w=w0.filter(x=>!sw.includes(x)).length?w0.filter(x=>!sw.includes(x)):w0;
+    if(norm(inp.value).length<2){res.innerHTML="";return}
+    const m=P.filter(p=>{const t=norm(p.n+" "+(p.u||""));return w.every(x=>t.includes(x))}).slice(0,10);
+    if(!m.length){res.innerHTML="<small>No encontramos esa calle o plaza. Prueba escribiendo solo una palabra del nombre de la calle.</small>";return}
+    res.innerHTML=m.map(p=>`<button type="button" class="btn sec" data-c="${p.c}" style="text-align:left;margin-bottom:8px;font-size:16px"><b>${p.n}</b><br><small>${p.u||""}</small></button>`).join("");
+    res.querySelectorAll("button").forEach(bt=>bt.onclick=()=>{pl=P.find(p=>p.c===bt.dataset.c);if(pl)ready()});
+  };
+  inp.focus();
 }
 function setLoc(pt,src){
   loc={lon:pt[0],lat:pt[1],src};const f=find(pt),g=$("gpsmsg");show("gpsmsg");
-  if(f.how==="fuera"){g.className="card warn";g.innerHTML="⚠️ No estás cerca de ninguna área verde. Elige la plaza de la lista.";choose();return}
+  if(f.how==="fuera"){g.className="card warn";g.innerHTML="⚠️ No estás cerca de ninguna área verde. Búscala por el nombre de la calle.";choose();return}
   g.className="card ok";g.innerHTML="✅ Ubicación recibida"+(src==="sim"?" (simulada)":"");pl=f.p;confirm_(f);
 }
 $("bgps").onclick=()=>{
   const g=$("gpsmsg");show("gpsmsg");g.className="card";g.textContent="Buscando tu ubicación…";
-  if(!navigator.geolocation){g.className="card warn";g.textContent="Tu celular no entrega la ubicación. Elige la plaza de la lista.";choose();return}
+  if(!navigator.geolocation){g.className="card warn";g.textContent="Tu celular no entrega la ubicación. Búscala por el nombre de la calle.";choose();return}
   try{navigator.geolocation.getCurrentPosition(p=>setLoc([p.coords.longitude,p.coords.latitude],"gps"),
-   ()=>{g.className="card warn";g.textContent="No pudimos obtener tu ubicación. Elige la plaza de la lista.";choose()},{enableHighAccuracy:true,timeout:12000})}
-  catch(e){g.className="card warn";g.textContent="Ubicación bloqueada. Elige la plaza de la lista.";choose()}
+   ()=>{g.className="card warn";g.textContent="No pudimos obtener tu ubicación. Búscala por el nombre de la calle.";choose()},{enableHighAccuracy:true,timeout:12000})}
+  catch(e){g.className="card warn";g.textContent="Ubicación bloqueada. Búscala por el nombre de la calle.";choose()}
 };
 $("bman").onclick=choose;
 $("bsim")&&($("bsim").onclick=()=>{const p=P.find(x=>x.c===$("sim").value);if(!p)return;let pt=p.p;
